@@ -38,6 +38,11 @@ RUN gradle jar
 
 FROM confluentinc/cp-kafka-connect-base:7.8.7
 
+# Owned by appuser so the offsets file (CONNECT_OFFSET_STORAGE_FILE_FILENAME) can be written to
+# the logs volume, which Docker initialises from this directory.
+USER root
+RUN mkdir -p /var/lib/kafka-connect-huawei-source/logs \
+  && chown -R appuser:appuser /var/lib/kafka-connect-huawei-source
 USER appuser
 
 LABEL org.opencontainers.image.authors="yatharth.ranjan@kcl.ac.uk, yatharthranjan@onsentia.com"

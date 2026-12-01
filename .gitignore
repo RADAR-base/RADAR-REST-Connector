@@ -7,6 +7,7 @@ out/
 docker/users
 docker/source-fitbit.properties
 docker/source-oura.properties
+docker/source-huawei.properties
 bin/
 .DS_Store
 # Output of scripts/huawei-api-probe.sh (contains health data)
