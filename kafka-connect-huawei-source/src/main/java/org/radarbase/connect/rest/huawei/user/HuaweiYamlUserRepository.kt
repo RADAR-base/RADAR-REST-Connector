@@ -277,7 +277,7 @@ class HuaweiYamlUserRepository : HuaweiUserRepository() {
             configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false)
         }
         private val YAML_READER = YAML_MAPPER.reader()
-        private val YAML_WRITER = YAML_MAPPER.writerFor(HuaweiLocalUser::class.java)
+        internal val YAML_WRITER = YAML_MAPPER.writerFor(HuaweiLocalUser::class.java)
         private val JSON_READER = ObjectMapper().registerModule(JavaTimeModule()).reader()
     }
 }

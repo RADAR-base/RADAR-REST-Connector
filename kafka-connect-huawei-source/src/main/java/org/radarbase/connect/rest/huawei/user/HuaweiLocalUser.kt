@@ -16,6 +16,7 @@
  */
 package org.radarbase.connect.rest.huawei.user
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonProperty
@@ -76,13 +77,18 @@ class HuaweiLocalUser : User {
     @JsonProperty("authorized")
     var isAuthorizedOverride: Boolean? = null
 
+    // Derived properties are not written back to the user file: the Avro ObservationKey cannot be
+    // serialized by Jackson, and "authorized" is already the isAuthorizedOverride field.
+    @get:JsonIgnore
     override val isAuthorized: Boolean
         get() = isAuthorizedOverride
             ?: (!oauth2Credentials.isAccessTokenExpired || oauth2Credentials.hasRefreshToken())
 
+    @get:JsonIgnore
     override val observationKey: ObservationKey
         get() = ObservationKey(projectId, userId, sourceId)
 
+    @get:JsonIgnore
     override val versionedId: String
         get() = "$id${version?.let { "#$it" } ?: ""}"
 

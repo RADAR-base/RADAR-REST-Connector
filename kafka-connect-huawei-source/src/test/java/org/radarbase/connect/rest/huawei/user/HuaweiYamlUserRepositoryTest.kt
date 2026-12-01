@@ -25,6 +25,7 @@ import java.nio.file.Path
 import java.nio.file.attribute.FileTime
 import java.time.Instant
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 /**
  * @author yatharthranjan
@@ -112,5 +113,21 @@ class HuaweiYamlUserRepositoryTest {
         repository.applyPendingUpdates()
 
         assertEquals("new", repository.getAccessToken(repository.stream().single()))
+    }
+
+    @Test
+    fun `user files are written back without derived properties`() {
+        writeUser("a", "refresh-a")
+        val user = repository()["a"] as HuaweiLocalUser
+
+        val written = HuaweiYamlUserRepository.YAML_WRITER.writeValueAsString(user)
+        Files.writeString(dir.resolve("a.yml"), written)
+        val reread = repository()["a"] as HuaweiLocalUser
+
+        assertFalse(written.contains("observationKey"), written)
+        assertFalse(written.contains("versionedId"), written)
+        assertEquals(user, reread)
+        assertEquals("refresh-a", reread.oauth2Credentials.refreshToken)
+        assertEquals("access", repository().getAccessToken(reread))
     }
 }
