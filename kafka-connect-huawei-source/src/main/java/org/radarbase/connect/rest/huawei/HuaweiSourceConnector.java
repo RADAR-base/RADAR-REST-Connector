@@ -129,7 +129,9 @@ public class HuaweiSourceConnector extends AbstractRestSourceConnector {
           })
           .collect(Collectors.toList());
       this.configuredUsers = SequencesKt.toSet(huaweiConfig.getUserRepository().stream());
-      logger.info("Received userTask Configs {}", userTasks);
+      // Log only the user split: the task configs also carry the Huawei client secret.
+      logger.info("Configured {} tasks for users {}", userTasks.size(),
+          userTasks.stream().map(t -> t.get(HUAWEI_USERS_CONFIG)).collect(Collectors.toList()));
       return userTasks;
     } catch (Exception ex) {
       throw new ConfigException("Cannot read users", ex);
