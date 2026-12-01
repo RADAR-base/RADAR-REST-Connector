@@ -1017,7 +1017,7 @@ object HuaweiRouteFactory {
             time = start.toEpoch()
             timeReceived = received.toEpoch()
             endTime = end?.toEpoch()
-            planId = f.getString("planId")
+            planId = f.getString("planID", "planId")
             planStartTime = l("planStartTime")
             planEndTime = l("planEndTime")
             planActualTime = l("planActualTime")
