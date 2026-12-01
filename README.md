@@ -226,6 +226,15 @@ conventions as the Fitbit and Oura connectors above, `huawei.api.url` for the He
 `org.radarbase.huawei.route.HuaweiRouteFactory` for the full list of `<data-type>` keys and their
 default topic names, and `docker/source-huawei.properties.template` for a minimal example.
 
+All record times (`time`, `endTime`) are UTC timestamps. Daily statistics (the
+`*_statistics` and `*_total` routes and `daily_activity_summary`, served by Huawei's
+`dailyPolymerize` endpoint) are requested for whole UTC days (midnight to midnight UTC, `timeZone`
+`+0000`), so for a user outside UTC a daily total
+covers a different period than the day shown in the Huawei Health app; derive local-day totals
+from the sample-level routes if a study needs them. The device's UTC offset at the time of
+recording, as sent by Huawei, is kept in the `timeZone` field of activity records and in the
+`timezone` field of menstrual cycle records.
+
 To inspect raw Huawei API responses for every data type the connector queries, run
 `scripts/huawei-api-probe.sh`. It sends the connector's exact request for each route and saves
 the responses to `huawei-responses/<route>.json` (set `HUAWEI_API_URL` to query another host). It
