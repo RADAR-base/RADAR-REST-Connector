@@ -72,10 +72,19 @@ public class HuaweiSourceTask extends SourceTask {
   private KafkaOffsetManager offsetManager;
   private String heartbeatTopic;
   private static final String TIMESTAMP_OFFSET_KEY = "timestamp";
+  /** Time to wait after all requests came back without records, before requesting again. */
   private static final long TIMEOUT = 60000L;
+  /**
+   * Longest time a single poll() blocks. Kafka Connect only calls stop() after poll() returns,
+   * and cancels the task (skipping its final offset commit) if that takes longer than
+   * task.shutdown.graceful.timeout.ms, 5 seconds by default.
+   */
+  static final long POLL_BUDGET_MS = 1000L;
   private int routeStartIndex = 0;
   private final CountDownLatch stopLatch = new CountDownLatch(1);
-  private boolean lastPollHadRecords = false;
+  /** Requests left over from a poll that ran out of time before finding records. */
+  private Iterator<? extends RestRequest> pendingRequests = null;
+  private long idleUntil = 0L;
 
   public void initialize(
       HuaweiRestSourceConnectorConfig config, OffsetStorageReader offsetStorageReader) {
@@ -225,20 +234,30 @@ public class HuaweiSourceTask extends SourceTask {
 
   @Override
   public List<SourceRecord> poll() throws InterruptedException {
-    // Only wait between polls when there is nothing left to catch up on, and wake up as soon
-    // as the task is stopped.
-    if (!lastPollHadRecords && stopLatch.await(TIMEOUT, TimeUnit.MILLISECONDS)) {
+    long now = System.currentTimeMillis();
+    if (pendingRequests == null && now < idleUntil) {
+      // Nothing left to catch up on: wait in short steps, so stop() is not held up.
+      stopLatch.await(Math.min(idleUntil - now, POLL_BUDGET_MS), TimeUnit.MILLISECONDS);
       return null;
     }
 
+    long deadline = now + POLL_BUDGET_MS;
     long requestsGenerated = 0;
     List<SourceRecord> sourceRecords = Collections.emptyList();
 
     try {
-      Iterator<? extends RestRequest> requestIterator = this.requests().iterator();
+      if (pendingRequests == null) {
+        pendingRequests = this.requests().iterator();
+      }
 
-      while (sourceRecords.isEmpty() && stopLatch.getCount() > 0 && requestIterator.hasNext()) {
-        RestRequest request = requestIterator.next();
+      while (sourceRecords.isEmpty() && stopLatch.getCount() > 0
+          && System.currentTimeMillis() < deadline) {
+        if (!pendingRequests.hasNext()) {
+          pendingRequests = null;
+          idleUntil = System.currentTimeMillis() + TIMEOUT;
+          break;
+        }
+        RestRequest request = pendingRequests.next();
 
         logger.info("Requesting for user {}, url: {}",
             request.getUser().getUserId(), request.getRequest().url());
@@ -254,9 +273,14 @@ public class HuaweiSourceTask extends SourceTask {
     } catch (Exception ex) {
       // Never let a failure to list users or build requests kill the task; retry next poll.
       logger.error("Failed to generate Huawei requests: {}", ex.toString(), ex);
+      pendingRequests = null;
+      idleUntil = System.currentTimeMillis() + TIMEOUT;
     }
 
-    lastPollHadRecords = !sourceRecords.isEmpty();
+    if (!sourceRecords.isEmpty()) {
+      // Offsets moved, so the next poll generates requests afresh, without waiting.
+      pendingRequests = null;
+    }
     logger.info("Processed {} records from {} URLs", sourceRecords.size(), requestsGenerated);
 
     return sourceRecords;

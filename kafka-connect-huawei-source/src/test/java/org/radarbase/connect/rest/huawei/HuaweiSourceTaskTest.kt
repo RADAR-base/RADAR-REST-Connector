@@ -24,6 +24,7 @@ import org.radarcns.kafka.ObservationKey
 import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class HuaweiSourceTaskTest {
     private val partition = mapOf<String, Any>("user" to "u1", "route" to "huawei_steps")
@@ -87,5 +88,20 @@ class HuaweiSourceTaskTest {
         )
 
         assertEquals(mapOf("timestamp" to after.epochSecond), heartbeat?.sourceOffset())
+    }
+
+    @Test
+    fun `poll returns within its budget while idle, so stop is not held up`() {
+        val task = HuaweiSourceTask()
+        assertEquals(emptyList(), task.poll())
+
+        val started = System.nanoTime()
+        assertNull(task.poll())
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000
+
+        assertTrue(
+            elapsedMs < HuaweiSourceTask.POLL_BUDGET_MS + 500,
+            "idle poll blocked for $elapsedMs ms",
+        )
     }
 }
